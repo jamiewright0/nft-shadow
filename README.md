@@ -1,110 +1,202 @@
-# FHEVM Hardhat Template
+# Shadow NFT
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+Shadow NFT is an FHE-enabled NFT registry that lets creators publish mintable collections while keeping a private,
+encrypted "shadow owner" address on-chain. It uses Zama FHEVM to store the shadow owner as an encrypted address
+(eaddress), so only the contract owner can decrypt it while everyone can mint and verify supply transparently.
 
-## Quick Start
+## Overview
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+This project combines a Solidity smart contract, Hardhat tooling, and a React + Vite frontend to deliver:
+
+- Creator-owned NFT items with a name and capped supply
+- Public minting for any user
+- An encrypted shadow owner that remains private on-chain
+- Owner-only decryption and access management for the encrypted address
+
+The result is a privacy-preserving NFT registry where sensitive ownership metadata stays confidential without blocking
+public participation.
+
+## The Problem This Solves
+
+Traditional NFTs expose all ownership and metadata publicly. Some projects need:
+
+- A private beneficiary or rights holder that should not be visible on-chain
+- A way to mint transparently while keeping sensitive ownership data encrypted
+- A contract-level control plane where only a trusted owner can reveal protected data
+
+Shadow NFT solves this by storing the beneficiary address as FHE-encrypted data while keeping minting open and supply
+auditable.
+
+## Advantages
+
+- Privacy-first ownership: the shadow owner is encrypted at rest on-chain
+- Transparent minting: supply, mint counts, and creator addresses remain public and verifiable
+- Owner-controlled access: only the contract owner can decrypt the shadow owner
+- Simple, composable registry: minimal surface area reduces audit complexity
+- Clear separation of concerns between contract, tooling, and UI
+
+## Core Features
+
+- Create items: anyone can create an item with a name and max supply
+- Mint items: anyone can mint within the supply cap
+- Encrypted shadow owner: stored as an `eaddress` using Zama FHEVM
+- Owner-only updates: only the contract owner can set or grant access to the shadow owner
+- Transparent accounting: total items, item metadata, and balances per item are public
+
+## How It Works
+
+Contract (Solidity):
+- `createItem(name, maxSupply)` creates a new item and records the creator
+- `mint(itemId, amount)` increments supply and balance for the caller
+- `setShadowOwner(itemId, encryptedOwner, proof)` stores an encrypted shadow owner
+- `getShadowOwner(itemId)` returns the encrypted value (still private)
+- `grantShadowOwnerAccess(itemId)` allows the contract owner to decrypt
+
+Privacy model:
+- The encrypted shadow owner is stored as an `eaddress`
+- The contract owner is the only party allowed to decrypt it
+- Non-owners can mint without ever seeing the shadow owner
+
+Frontend (React + Vite):
+- Reads contract state with `viem`
+- Writes transactions with `ethers`
+- Connects via RainbowKit and Wagmi to Sepolia
+- Displays items, supply, and mint actions without using local storage
+
+## Tech Stack
+
+Smart contracts and tooling:
+- Solidity 0.8.27
+- Hardhat with hardhat-deploy
+- Zama FHEVM libraries and Hardhat plugin
+- TypeChain (ethers v6 target)
+
+Frontend:
+- React + Vite + TypeScript
+- viem (reads) and ethers (writes)
+- RainbowKit + Wagmi
+- Plain CSS (no Tailwind)
+
+## Repository Layout
+
+```
+contracts/        Smart contracts
+deploy/           Deployment scripts
+tasks/            Hardhat tasks
+test/             Contract tests
+ui/               React frontend
+docs/             Zama reference docs
+```
+
+## Getting Started
 
 ### Prerequisites
 
-- **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
+- Node.js 20+
+- npm
 
-### Installation
+### Install Dependencies
 
-1. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-2. **Set up environment variables**
-
-   ```bash
-   npx hardhat vars set MNEMONIC
-
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
-
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
-
-3. **Compile and test**
-
-   ```bash
-   npm run compile
-   npm run test
-   ```
-
-4. **Deploy to local network**
-
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
-
-5. **Deploy to Sepolia Testnet**
-
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
-
-6. **Test on Sepolia Testnet**
-
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
-
-## 📁 Project Structure
-
-```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
+```bash
+npm install
 ```
 
-## 📜 Available Scripts
+### Environment Configuration (Hardhat)
 
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
+Create a `.env` file in the repository root with:
 
-## 📚 Documentation
+```
+INFURA_API_KEY=...
+PRIVATE_KEY=...
+ETHERSCAN_API_KEY=...   # optional, for verification
+```
 
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
+Notes:
+- Deployments use a private key, not a mnemonic.
+- The UI does not use environment variables.
 
-## 📄 License
+### Compile and Test
 
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
+```bash
+npm run compile
+npm run test
+```
 
-## 🆘 Support
+### Deploy to Local Hardhat Node
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+```bash
+npx hardhat node
+npx hardhat deploy --network hardhat
+```
 
----
+### Deploy to Sepolia
 
-**Built with ❤️ by the Zama team**
+```bash
+npx hardhat deploy --network sepolia
+npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
+```
+
+The deployment output includes the contract address and ABI artifacts for the frontend.
+
+## Hardhat Tasks
+
+Common tasks included in `tasks/ShadowNFT.ts`:
+
+```bash
+npx hardhat task:address --network sepolia
+npx hardhat task:create-item --name "My Item" --supply 100 --network sepolia
+npx hardhat task:mint --item 0 --amount 1 --network sepolia
+npx hardhat task:set-shadow-owner --item 0 --shadow 0x... --network sepolia
+npx hardhat task:decrypt-shadow-owner --item 0 --network sepolia
+```
+
+## Frontend Usage
+
+The frontend lives in `ui/` and targets Sepolia only.
+
+1) Install UI dependencies
+
+```bash
+cd ui
+npm install
+```
+
+2) Update contract config
+
+- Copy the deployed address into `ui/src/config/contracts.ts`
+- Replace the ABI with the one generated by Hardhat at `deployments/sepolia/ShadowNFT.json`
+
+3) Run the UI
+
+```bash
+npm run dev
+```
+
+The UI shows all created items, their supply, and mint buttons for users. If the connected wallet is the contract owner,
+it also exposes shadow owner management actions.
+
+## Security and Access Control
+
+- The contract owner is stored at deployment and can transfer ownership
+- Only the owner can set or grant decryption access for the shadow owner
+- The encrypted shadow owner is never revealed on-chain in plaintext
+
+## Known Limitations
+
+- This is a registry, not an ERC-721 or ERC-1155 implementation
+- No transfers, burns, or token metadata are included
+- Minting records balances per item, not token IDs
+- UI configuration is manual after each deployment
+
+## Future Roadmap
+
+- Add optional metadata URIs per item
+- Add transfer and burn flows if a token standard is adopted
+- Extend access control to support multiple decryptors
+- Improve UX for encrypted input creation and management
+- Add analytics for mint trends and supply utilization
+- Optional indexer integration for faster list queries
+
+## License
+
+BSD-3-Clause-Clear. See `LICENSE`.
